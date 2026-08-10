@@ -1,0 +1,17 @@
+diff --git a/src/extract_npuinfo_qualcomm.c b/src/extract_npuinfo_qualcomm.c
+index 6e7b118..d3f6fec 100644
+--- a/src/extract_npuinfo_qualcomm.c
++++ b/src/extract_npuinfo_qualcomm.c
+@@ -127,8 +127,11 @@ static void gpuinfo_qcom_npu_populate_static_info(struct gpu_info *_gpu_info) {
+ 	if (arch_ver) {
+ 		snprintf(static_info->device_name, sizeof(static_info->device_name),
+ 			 "Qualcomm Hexagon v%x NPU", arch_ver);
+-		SET_VALID(gpuinfo_device_name_valid, static_info->valid);
++	} else {
++		snprintf(static_info->device_name, sizeof(static_info->device_name),
++			 "Qualcomm Hexagon NPU");
+ 	}
++	SET_VALID(gpuinfo_device_name_valid, static_info->valid);
+ }
+ 
+ static int read_int_from_file(const char *path) {

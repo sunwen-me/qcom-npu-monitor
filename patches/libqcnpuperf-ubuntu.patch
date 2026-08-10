@@ -1,0 +1,115 @@
+diff --git a/src/qcom_dsp.c b/src/qcom_dsp.c
+index 2e55dc2..2e7de13 100644
+--- a/src/qcom_dsp.c
++++ b/src/qcom_dsp.c
+@@ -40,23 +40,24 @@
+ #include "rpcmem.h"
+ 
+ #include <stdlib.h>
++#include <stdio.h>
+ #include <string.h>
+ 
+ static void get_full_uri_info(const char *uri, char *full_uri, int size,
+                               enum DspDomainId domain_id)
+ {
+-    memset(full_uri, 0, (size_t)size);
+-    strlcpy(full_uri, uri, (size_t)size);
++    if (!full_uri || size <= 0)
++        return;
++
++    full_uri[0] = '\0';
+     remote_handle64 fd;
+ 
+     if (domain_id == DSP_ADSP) {
+-        strlcat(full_uri, ADSP_DOMAIN, (size_t)size);
++        snprintf(full_uri, (size_t)size, "%s%s", uri, ADSP_DOMAIN);
+         remote_handle64_open(ITRANSPORT_PREFIX "attachuserpd&_dom=adsp", &fd);
+     } else if (domain_id == DSP_NPU0) {
+-        strlcat(full_uri, CDSP_DOMAIN, (size_t)size);
++        snprintf(full_uri, (size_t)size, "%s%s", uri, CDSP_DOMAIN);
+         remote_handle64_open(ITRANSPORT_PREFIX "attachuserpd&_dom=cdsp", &fd);
+-    } else {
+-        memset(full_uri, 0, (size_t)size);
+     }
+ }
+ 
+diff --git a/src/qcom_dsp_arch.c b/src/qcom_dsp_arch.c
+index 3b36d40..6530d9a 100644
+--- a/src/qcom_dsp_arch.c
++++ b/src/qcom_dsp_arch.c
+@@ -29,14 +29,14 @@
+ 
+ /*
+  * Kept in a separate translation unit from qcom_dsp.c so that
+- * <misc/fastrpc.h> (kernel UAPI) can be included directly without
++ * FastRPC ioctl definitions can be included directly without
+  * conflicting with the fastrpc_map_flags definition in remote.h, which
+  * qcom_dsp.h pulls in transitively.
+  */
+ 
+ #include "qcom_dsp_priv.h"
+ 
+-#include <misc/fastrpc.h>
++#include "fastrpc_ioctl.h"
+ #include <fcntl.h>
+ #include <unistd.h>
+ #include <sys/ioctl.h>
+@@ -48,22 +48,36 @@
+ 
+ enum DspReturnCode qcom_dsp_set_arch_version(struct qcom_dsp_ctx *ctx)
+ {
+-    const char *dev;
++    const char *devs[2] = {0};
+ 
+     if (!ctx)
+         return RETURN_CODE_DSP_LIB_FAIL;
+ 
+     switch (ctx->domain_id) {
+-    case DSP_ADSP: dev = "/dev/fastrpc-adsp"; break;
+-    case DSP_NPU0: dev = "/dev/fastrpc-cdsp"; break;
++    case DSP_ADSP:
++        devs[0] = "/dev/fastrpc-adsp";
++        devs[1] = "/dev/adsprpc-smd";
++        break;
++    case DSP_NPU0:
++        devs[0] = "/dev/fastrpc-cdsp";
++        devs[1] = "/dev/adsprpc-smd";
++        break;
+     default:       return RETURN_CODE_DSP_LIB_FAIL;
+     }
+ 
+-    int fd = open(dev, O_RDWR);
++    int fd = -1;
++    for (unsigned int i = 0; i < sizeof(devs) / sizeof(devs[0]); i++) {
++        if (devs[i]) {
++            fd = open(devs[i], O_RDWR);
++            if (fd >= 0)
++                break;
++        }
++    }
+     if (fd < 0)
+         return RETURN_CODE_DSP_LIB_FAIL;
+ 
+     struct fastrpc_ioctl_capability cap = {
++        .domain = (uint32_t)ctx->domain_id,
+         .attribute_id = ARCH_VER,
+     };
+ 
+
+diff --git a/qcnpuperf.pc.in b/qcnpuperf.pc.in
+--- a/qcnpuperf.pc.in
++++ b/qcnpuperf.pc.in
+@@ -1,11 +1,11 @@
+ prefix=@CMAKE_INSTALL_PREFIX@
+ exec_prefix=${prefix}
+-libdir=@CMAKE_INSTALL_LIBDIR@
+-includedir=@CMAKE_INSTALL_INCLUDEDIR@
++libdir=@CMAKE_INSTALL_FULL_LIBDIR@
++includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
+ 
+ Name: qcnpuperf
+ Description: Qualcomm NPU Metrics helper library
+ Version: @PROJECT_VERSION@
+ Requires:
+ Libs: -L${libdir} -lqcnpuperf -lcdsprpc
+ Cflags: -I${includedir}

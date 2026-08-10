@@ -1,0 +1,2 @@
+# Unified diff files intentionally contain leading spaces and context blanks.
+patches/*.patch whitespace=-trailing-space,-space-before-tab
